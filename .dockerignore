@@ -1,0 +1,10 @@
+.git
+.next
+node_modules
+.private-uploads
+test-results
+playwright-report
+coverage
+debug.txt
+*.tsbuildinfo
+.env*

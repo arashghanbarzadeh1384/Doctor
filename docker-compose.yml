@@ -1,0 +1,58 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/clinic_saas?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      RATE_LIMIT_ALLOW_MEMORY_FALLBACK: "false"
+      TRUSTED_PROXY_SECRET: ${TRUSTED_PROXY_SECRET:?Set TRUSTED_PROXY_SECRET to a random value of at least 32 characters}
+      SESSION_COOKIE_SECURE: "true"
+      PRIVATE_UPLOAD_DIR: /app/.private-uploads
+    ports:
+      - "3000:3000"
+    volumes:
+      - clinic-uploads:/app/.private-uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/clinic_saas?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    environment:
+      MONGO_RS_HOST: mongo:27017
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--file", "/opt/mongo-health.js"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - mongo-data:/data/db
+      - ./scripts/mongo-health.js:/opt/mongo-health.js:ro
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+volumes:
+  mongo-data:
+  clinic-uploads:

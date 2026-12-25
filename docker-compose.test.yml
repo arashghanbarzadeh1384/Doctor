@@ -1,0 +1,30 @@
+services:
+  redis-test:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  mongo-test:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    environment:
+      MONGO_RS_HOST: localhost:27017
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-test-data:/data/db
+      - ./scripts/mongo-health.js:/opt/mongo-health.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--file", "/opt/mongo-health.js"]
+      interval: 5s
+      timeout: 5s
+      start_period: 5s
+      retries: 30
+
+volumes:
+  mongo-test-data:
